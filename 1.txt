@@ -1,0 +1,117 @@
+api key :7fe73676e8b147506af191b6a3917fd2
+
+secret key:58a45a1e878489214c3ff935baf02a15
+
+
+smtp
+username:Dwaith.devakshitha@gmail.com
+passworrd:3A07B3BC045A8A426C7EB55AF459F1BAF47B
+
+
+
+//*[@id="password"]/div[1]/div/div[1]/input
+
+
+
+
+
+import os
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from getpass import getpass
+from openai import OpenAI
+
+# ----------------------------
+# CONFIGURATION
+# ----------------------------
+SMTP_SERVER = "smtp.gmail.com"  # Change if using another provider
+SMTP_PORT = 587                 # TLS port
+
+# ----------------------------
+# LLM Email Generation
+# ----------------------------
+def generate_email(subject_prompt, body_prompt):
+    """
+    Uses OpenAI's API to generate an email subject and body.
+    """
+    try:
+        client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+        
+        # Generate subject
+        subject_resp = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": subject_prompt}],
+            max_tokens=50
+        )
+        subject = subject_resp.choices[0].message.content.strip()
+
+        # Generate body
+        body_resp = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": body_prompt}],
+            max_tokens=300
+        )
+        body = body_resp.choices[0].message.content.strip()
+
+        return subject, body
+
+    except Exception as e:
+        print(f"[ERROR] Failed to generate email: {e}")
+        return None, None
+
+# ----------------------------
+# Email Sending
+# ----------------------------
+def send_email(sender_email, sender_password, recipient_email, subject, body):
+    """
+    Sends an email using SMTP with TLS encryption.
+    """
+    try:
+        # Create MIME message
+        msg = MIMEMultipart()
+        msg["From"] = sender_email
+        msg["To"] = recipient_email
+        msg["Subject"] = subject
+        msg.attach(MIMEText(body, "plain"))
+
+        # Connect to SMTP server
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+            server.starttls()  # Secure connection
+            server.login(sender_email, sender_password)
+            server.send_message(msg)
+
+        print("[SUCCESS] Email sent successfully!")
+
+    except smtplib.SMTPAuthenticationError:
+        print("[ERROR] Authentication failed. Check your email/password or enable app passwords.")
+    except Exception as e:
+        print(f"[ERROR] Failed to send email: {e}")
+
+# ----------------------------
+# MAIN EXECUTION
+# ----------------------------
+if __name__ == "__main__":
+    # Ensure API key is set
+    if not os.getenv("OPENAI_API_KEY"):
+        print("[ERROR] Please set your OPENAI_API_KEY environment variable.")
+        exit(1)
+
+    # Get sender credentials securely
+    sender_email = input("Enter your email address: ").strip()
+    sender_password = getpass("Enter your email password (or app password): ").strip()
+    recipient_email = input("Enter recipient email address: ").strip()
+
+    # Generate email content
+    subject_prompt = "Write a short, professional subject line for a meeting reminder."
+    body_prompt = "Write a polite, professional email reminding a client about tomorrow's meeting at 10 AM."
+
+    subject, body = generate_email(subject_prompt, body_prompt)
+
+    if subject and body:
+        print("\n--- Generated Email ---")
+        print(f"Subject: {subject}")
+        print(f"Body:\n{body}\n")
+        
+        # Send the email
+        send_email(sender_email, sender_password, recipient_email, subject, body)
